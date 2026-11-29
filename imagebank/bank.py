@@ -176,6 +176,8 @@ OFF_TOPIC = re.compile(r"protest|vigil|rally|march|demonstrat|flotilla|solidarit
                        r"benin|oval office|kibbutz|be.eri|settlers|disengagement|gush katif|egyptian side|"
                        r"malaysia|kuala lumpur|perugia|oakland|san francisco|california|dublin|minneapolis|gaza envelope|"
                        r"airport|cargo|airlift|air bridge|tallinn|slovenia|dallas|dayan|\bgza\b|wu-tang|rapper|"
+                       r"monastir|tunisia|hessel|washington|moscow|\bgaz\b|soviet|south africa|rio de janeiro|"
+                       r"trump|netanyahu|blinken|guterres|emhoff|kamala|harris|summit|white house|"
                        r"\b1[89]\d\d\b|cyprus|jerash|jordan|chicago|new york|london|paris|berlin", re.I)
 
 
