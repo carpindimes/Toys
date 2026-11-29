@@ -97,8 +97,13 @@ def crop_size(w, h):
 
 
 # ---------------------------------------------------------------- sources
+MAX_DEPTH = 500  # results per keyword query, across all nights (war-series queries are exempt)
+
+
 def commons_batch(q, offset):
     """Wikimedia Commons file search. Returns (candidates, next_offset)."""
+    if offset >= MAX_DEPTH and "war" not in q and not q.startswith(("deepcat:", "incategory:", "RafahKid", '"')):
+        return [], -1  # deep pages of broad keyword searches only match the word "Gaza" (manuscripts, places abroad)
     d = get_json("https://commons.wikimedia.org/w/api.php", {
         "action": "query", "format": "json", "generator": "search",
         "gsrsearch": f"{q} filetype:bitmap -protest -encampment -solidarity -rally -demonstration -march -vigil -flotilla -hostage -hostages -kidnapped", "gsrnamespace": 6, "gsrlimit": 40, "gsroffset": offset,
@@ -178,6 +183,7 @@ OFF_TOPIC = re.compile(r"protest|vigil|rally|march|demonstrat|flotilla|solidarit
                        r"airport|cargo|airlift|air bridge|tallinn|slovenia|dallas|dayan|\bgza\b|wu-tang|rapper|"
                        r"monastir|tunisia|hessel|washington|moscow|\bgaz\b|soviet|south africa|rio de janeiro|"
                        r"trump|netanyahu|blinken|guterres|emhoff|kamala|harris|summit|white house|"
+                       r"pelliot|dunhuang|manuscript|ravenna|porta gaza|daule|ecuador|vastagh|g[ée]za |ippa|survey of palestine|"
                        r"\b1[89]\d\d\b|cyprus|jerash|jordan|chicago|new york|london|paris|berlin", re.I)
 
 
