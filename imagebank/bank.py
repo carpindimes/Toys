@@ -188,6 +188,18 @@ OFF_TOPIC = re.compile(r"protest|vigil|rally|march|demonstrat|flotilla|solidarit
                        r"\b1[89]\d\d\b|cyprus|jerash|jordan|chicago|new york|london|paris|berlin", re.I)
 
 
+def big_enough(c):
+    """Skip files that can't yield a 540x960 crop at the size we can download (saves pool slots and
+    avoids Wikimedia's rate limit on small originals, which are served full-size)."""
+    w, h = c.get("orig_w"), c.get("orig_h")
+    if not w or not h:
+        return True
+    cap = 1024 if c["source"].startswith("Openverse") else 1920  # Flickr _b is 1024 on the long side
+    k = min(1.0, cap / (max(w, h) if cap == 1024 else w))
+    cw, ch = crop_size(w * k, h * k)
+    return cw >= CFG["min_crop_width"] and ch >= CFG["min_crop_height"]
+
+
 def on_topic(c):
     m = re.match(r"(\d{4})", c.get("date") or "")
     if m and int(m.group(1)) < 2000:  # archive photos: not the situation the team is shooting
@@ -224,7 +236,7 @@ def cmd_fetch():
                     continue
                 batch, nxt = fn(q, cur)
                 st["cursor"][key] = nxt
-                new = [c for c in batch if c["id"] not in seen and c["id"] not in got_ids and on_topic(c)]
+                new = [c for c in batch if c["id"] not in seen and c["id"] not in got_ids and on_topic(c) and big_enough(c)]
                 for c in new:
                     got_ids.add(c["id"])
                 cands.extend(new)
