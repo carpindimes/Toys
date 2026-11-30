@@ -5,7 +5,7 @@ Google Drive image bank, sorted into the three category folders, with a contact-
 for each one. The owner reviews the bank before sending it to the media team.
 
 Drive (owner's My Drive):
-- Root `Gaza Reference Image Bank` — `1aSmV4fzPftX0-ZMVzkHnmeJOZMnmcf_x`
+- Root `Reference Image Bank` — `1aSmV4fzPftX0-ZMVzkHnmeJOZMnmcf_x`
 - `1 - Dire Need` — `1axa2DpVXtvTtiqpdG4IEWP_QjlPSt9_I`
 - `2 - Life Among the Ruins` — `1BJiwh8Q7idsDHdCCWWW3jL1P2xmud0pI`
 - `3 - Receiving Aid` — `1zDOGRV6CaqtzsXsO6VjfQSoyJ6jtYDhw`
