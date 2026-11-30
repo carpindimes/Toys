@@ -1,6 +1,6 @@
 # Nightly run — instructions for the scheduled Claude session
 
-Goal: add up to **100 new 9:16, overlay-free reference photos** of people in Gaza to the
+Goal: add up to **100 new 9:16, overlay-free reference photos** of people in **Gaza, Sudan and Yemen** to the
 Google Drive image bank, sorted into the three category folders, with a contact-sheet row
 for each one. The owner reviews the bank before sending it to the media team.
 
@@ -34,8 +34,13 @@ Drive (owner's My Drive):
      a banner held by people) is acceptable only if it is small and not the focus.
    - **REJECT** anything graphic or ad-unsafe: blood, wounds, injuries, bodies (shrouded or not),
      weapons, armed people, nudity. Follow `guides/04_meta_ad_policy_safe_imagery.md`.
-   - **REJECT** if it is not people in Gaza: protests abroad, maps, infographics, politicians at
-     podiums, press conferences, aerial shots with no people, or a building without a person.
+   - **REJECT** if it is not people in Gaza, Sudan or Yemen (each candidate's `region` in `prepped.json` says which
+     search found it; Sudanese refugees in camps just over the border, e.g. eastern Chad, count as Sudan): protests
+     abroad, maps, infographics, politicians at podiums, press conferences, aerial or satellite shots with no people,
+     a building without a person, or a place that only shares the name.
+   - **Aid logistics count as receiving-aid** when they show the process: trucks arriving or queuing at a crossing,
+     cargo being loaded, unloaded, sorted or handed out, people carrying aid away. A parked truck, a stack of pallets
+     or a warehouse with nothing happening is still a reject, and so is anything military (soldiers, military aircraft).
    - **REJECT** weak reference shots: blurry, no clear subject, faces too small to read.
    - **Fix the crop** if a better 9:16 window exists in the original: set `crop_pos` (0 = left/top, 1 = right/bottom).
    - **KEEP** strong shots: one clear human subject, readable emotion or action, a good
@@ -44,7 +49,9 @@ Drive (owner's My Drive):
    `scene` (one sentence on what is happening), `framing` (a direction for the photographer, **starting with
    action verbs**, e.g. "CROUCH to her eye level; FRAME her in the lower half with the collapsed block rising
    behind; WAIT for her to glance at the empty pot"), and `why` (why it would stop a scroll and drive donations).
-   Write decisions to `work/decisions_<n>.json` as `{cid: {keep, category, scene, framing, why, crop_pos?}}`;
+   If the place is not the candidate's `region` (e.g. a Sudan search found a camp in Chad), add `location`,
+   e.g. `"location": "Sudanese refugees, eastern Chad"`; it goes in the contact sheet's Location column.
+   Write decisions to `work/decisions_<n>.json` as `{cid: {keep, category, scene, framing, why, crop_pos?, location?}}`;
    rejected ones need only `{"keep": false, "reason": "..."}`. Work in batches and save as you go.
 5. **Finalize.** `python3 bank.py finalize`. This writes `work/upload_manifest.json` and updates `state/`.
 5b. **Top-up round (only if round 1 kept at least 10 but fewer than ~40, and it's before 05:00 UTC).** A round 1 under

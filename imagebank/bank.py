@@ -11,7 +11,7 @@ Usage:
 Everything runtime lives in imagebank/work (scratch, not committed) and
 imagebank/state (committed: what has been seen + the master contact sheet).
 """
-import csv, datetime as dt, hashlib, html, json, os, re, sys, time, random
+import csv, datetime as dt, hashlib, html, itertools, json, os, re, sys, time, random
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -33,7 +33,7 @@ SEEN_F = STATE_DIR / "seen.json"
 SHEET_F = STATE_DIR / "contact_sheet.csv"
 UA = "RefImageBank/1.0 (https://commons.wikimedia.org/wiki/User:Beatleali; reference-photo tool)"
 RATIO = 9 / 16
-SHEET_COLS = ["filename", "category", "date_added", "scene", "framing_direction", "why_it_works",
+SHEET_COLS = ["filename", "category", "location", "date_added", "scene", "framing_direction", "why_it_works",
               "cropped_from", "creator", "license", "source", "source_link", "drive_link"]
 
 S = requests.Session()
@@ -169,23 +169,25 @@ def openverse_batch(q, page):
     return out, nxt
 
 
-OFF_TOPIC = re.compile(r"protest|vigil|rally|march|demonstrat|flotilla|solidarity|encampment|boycott|"
-                       r"conference|press|parliament|embassy|ship to gaza|exhibition|map of|infographic|"
-                       r"puja|pandal|kolkata|india|teach-in|trident|pier|jlots|aircraft|c-17|c-130|airdrop|"
-                       r"\bidf\b|soldier|navy|army|marines|military|painting|watercolou?r|engraving|botticelli|"
-                       r"canberra|penny wong|bras[ií]lia|mozambique|dubai|sharjah|sderot|kissufim|herzliya|petah tikva|"
+OFF_TOPIC = re.compile(r"protest|vigil|\brall(y|ies)\b|demonstrat|flotilla|solidarity|encampment|boycott|"
+                       r"conference|\bpress\b|parliament|embassy|ship to gaza|exhibition|map of|infographic|"
+                       r"puja|pandal|kolkata|\bindia\b|teach-in|trident|jlots|painting|watercolou?r|engraving|botticelli|"
+                       r"canberra|penny wong|bras[ií]lia|mozambique|dubai|sharjah|sderot|herzliya|petah tikva|"
                        r"west bank|huwara|santiago|australia|albania|japan|doha|auckland|northern ireland|petersburg|"
                        r"archaeolog|tell umm amer|postcard|cartoon|caricature|hostage|kidnap|tel aviv|holon|haifa|ashdod|"
-                       r"knesset|golan|pakistan|prague|pune|jaffa|sharm|nova festival|tunis|saudi|bring them home|"
-                       r"raphia|raffia|moth|mosa[iï]c|tr[ée]sors|institut du monde arabe|louvre|museum|vienna|madagascar|"
-                       r"benin|oval office|kibbutz|be.eri|settlers|disengagement|gush katif|egyptian side|"
+                       r"knesset|golan|pakistan|prague|pune|jaffa|sharm|nova festival|tunis|bring them home|"
+                       r"raphia|raffia|\bmoths?\b|mosa[iï]c|tr[ée]sors|institut du monde arabe|louvre|museum|vienna|madagascar|"
+                       r"benin|oval office|kibbutz|be.eri|settlers|disengagement|gush katif|"
                        r"malaysia|kuala lumpur|perugia|oakland|san francisco|california|dublin|minneapolis|gaza envelope|"
-                       r"airport|cargo|airlift|air bridge|tallinn|slovenia|dallas|dayan|\bgza\b|wu-tang|rapper|"
+                       r"tallinn|slovenia|dallas|dayan|\bgza\b|wu-tang|rapper|umbra|satellite|pikiwiki|moshav|"
                        r"monastir|tunisia|hessel|washington|moscow|\bgaz\b|soviet|south africa|rio de janeiro|"
-                       r"trump|netanyahu|blinken|guterres|emhoff|kamala|harris|summit|white house|"
+                       r"trump|netanyahu|blinken|guterres|emhoff|kamala|harris|summit|white house|lammy|mordaunt|"
                        r"pelliot|dunhuang|manuscript|ravenna|porta gaza|daule|ecuador|vastagh|g[ée]za |ippa|survey of palestine|"
                        r"famagusta|wales|israeli farming|houses are under construction|"
-                       r"\b1[89]\d\d\b|cyprus|jerash|jordan|chicago|new york|london|paris|berlin", re.I)
+                       r"cyprus|chicago|new york|london|paris|berlin", re.I)
+# checked against the title only: captions of ordinary photos often mention "the army" or "since 1948"
+OFF_TOPIC_TITLE = re.compile(r"\bidf\b|soldier|\bnavy\b|\barmy\b|marines|military|militant|aircraft|c-17|c-130|\bpier\b|"
+                             r"\b1[89]\d\d\b|jerash|jordan", re.I)
 
 
 def big_enough(c):
@@ -204,6 +206,8 @@ def on_topic(c):
     m = re.match(r"(\d{4})", c.get("date") or "")
     if m and int(m.group(1)) < 2000:  # archive photos: not the situation the team is shooting
         return False
+    if OFF_TOPIC_TITLE.search(c.get("title", "")):
+        return False
     return not OFF_TOPIC.search(" ".join([c.get("title", ""), c.get("description", "")]))
 
 
@@ -218,15 +222,20 @@ def cmd_fetch():
     seen = set(st["ids"])
     RAW.mkdir(parents=True, exist_ok=True)
     pool_target = int(os.environ.get("IMAGEBANK_POOL", CFG["candidate_pool_per_night"]))
-    queries = CFG["queries"]
-    start = st["query_start"] % len(queries)
-    # category searches (Commons only) are the best-targeted source, so they go first every night
-    order = CFG.get("priority_queries", []) + queries[start:] + queries[:start]
+    starts = st.setdefault("query_start_by_region", {"gaza": st.get("query_start", 0)})
+    per_region = []
+    for rname, reg in CFG["regions"].items():
+        qs = reg.get("queries", [])
+        start = starts.get(rname, 0) % max(1, len(qs))
+        # priority (category/phrase) searches are the best-targeted, so they go first every night
+        per_region.append([(rname, q) for q in reg.get("priority_queries", []) + qs[start:] + qs[:start]])
+    # one search per region in turn, so a dry region doesn't starve the others or hog the pool
+    order = [x for tup in itertools.zip_longest(*per_region) for x in tup if x]
     cands, got_ids = [], set()
     exhausted_rounds = 0
     while len(cands) < pool_target and exhausted_rounds < 2:
         progress = False
-        for q in order:
+        for rname, q in order:
             for sname, (fn, first) in SOURCES.items():
                 if sname != "commons" and re.match(r"(deep|in)cat(egory)?:", q):
                     continue
@@ -238,7 +247,7 @@ def cmd_fetch():
                 st["cursor"][key] = nxt
                 new = [c for c in batch if c["id"] not in seen and c["id"] not in got_ids and on_topic(c) and big_enough(c)]
                 for c in new:
-                    got_ids.add(c["id"])
+                    got_ids.add(c["id"]); c["region"] = rname
                 cands.extend(new)
                 progress = progress or bool(batch)
                 time.sleep(0.5)
@@ -247,7 +256,8 @@ def cmd_fetch():
         exhausted_rounds = 0 if progress else exhausted_rounds + 1
         if not progress:
             break
-    st["query_start"] = (start + 7) % len(queries)
+    for rname, reg in CFG["regions"].items():
+        starts[rname] = (starts.get(rname, 0) + 7) % max(1, len(reg.get("queries", [])))
     random.shuffle(cands)
     cands = cands[:pool_target]
     print(f"{len(cands)} new candidates; downloading...")
@@ -469,14 +479,18 @@ def cmd_finalize():
             crop.save(crop_path, quality=92)
         st["counters"][cat] = st["counters"].get(cat, 0) + 1
         tag = os.environ.get("IMAGEBANK_NAME_TAG", "")  # "v" for video frames, so names never collide
-        name = f"{today}_{cat}_{tag}{st['counters'][cat]:04d}.jpg"
+        region = r.get("region", "gaza")
+        where = "" if region == "gaza" else f"{region}_"
+        name = f"{today}_{cat}_{where}{tag}{st['counters'][cat]:04d}.jpg"
         dest = OUT / CFG["categories"][cat] / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         Image.open(crop_path).save(dest, quality=92)
         sha = hashlib.sha256(dest.read_bytes()).hexdigest()
         ow, oh = r["work_size"]
         rows.append({
-            "filename": name, "category": CFG["categories"][cat], "date_added": today,
+            "filename": name, "category": CFG["categories"][cat],
+            "location": d.get("location") or CFG["regions"].get(region, {}).get("label", region.title()),
+            "date_added": today,
             "scene": d.get("scene", ""), "framing_direction": d.get("framing", ""),
             "why_it_works": d.get("why", ""),
             "cropped_from": "native vertical" if abs(ow / oh - RATIO) < 0.02 else f"cropped from {ow}x{oh}",
@@ -516,7 +530,8 @@ def cmd_links(path):
             r["drive_link"] = f"https://drive.google.com/file/d/{links[r['filename']]}/view"
     with SHEET_F.open("w", newline="") as f:
         wr = csv.DictWriter(f, SHEET_COLS); wr.writeheader(); wr.writerows(rows)
-    tonight = [r for r in rows if r["filename"] in links]
+    today = dt.date.today().isoformat()  # rows without a Drive link yet (e.g. a Mac run with no connector) still count
+    tonight = [r for r in rows if r["filename"] in links or r["date_added"] == today]
     nightly = WORK / f"contact_sheet_{dt.date.today().isoformat()}.csv"
     with nightly.open("w", newline="") as f:
         wr = csv.DictWriter(f, SHEET_COLS); wr.writeheader(); wr.writerows(tonight)

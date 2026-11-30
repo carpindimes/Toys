@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn UNRWA YouTube videos into candidate stills for the image bank.
+"""Turn UN agency YouTube videos (Gaza, Sudan, Yemen) into candidate stills for the image bank.
 
 Runs on the owner's Mac (YouTube blocks cloud servers). Produces the same
 work/candidates.json that bank.py writes, so the rest of the pipeline
@@ -22,8 +22,22 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent
 STATE_DIR = Path(os.environ.get("IMAGEBANK_STATE", ROOT / "state" / "video"))
 WORK = Path(os.environ.get("IMAGEBANK_WORK", ROOT / "work_video"))
-CHANNELS = ["https://www.youtube.com/@UNRWA/videos", "https://www.youtube.com/@UNRWA/shorts"]
-GAZA = re.compile(r"gaza|غزة|khan ?younis|rafah|jabalia|deir al.?balah|nuseirat", re.I)
+# (channel url, credit). A handle that has changed just prints a warning and is skipped.
+CHANNELS = [("https://www.youtube.com/@UNRWA/videos", "UNRWA"), ("https://www.youtube.com/@UNRWA/shorts", "UNRWA"),
+            ("https://www.youtube.com/@UNICEF/videos", "UNICEF"), ("https://www.youtube.com/@UNHCR/videos", "UNHCR"),
+            ("https://www.youtube.com/@WorldFoodProgramme/videos", "WFP")]
+REGIONS = {
+    "gaza": re.compile(r"gaza|غزة|khan ?y[ou]nis|rafah|jabalia|deir al.?balah|nuseirat", re.I),
+    "sudan": re.compile(r"(?<!south )sudan|السودان|darfur|khartoum|el.?fasher|zamzam|tawila|kordofan|gezira|adr[eé]", re.I),
+    "yemen": re.compile(r"yemen|اليمن|sana.?a\b|\baden\b|hodeidah|hudaydah|taiz|ma.?rib", re.I),
+}
+
+
+def region_of(title):
+    for name, rx in REGIONS.items():
+        if rx.search(title):
+            return name
+    return None
 
 
 def run(cmd, **kw):
@@ -32,7 +46,7 @@ def run(cmd, **kw):
 
 def list_videos(limit):
     vids = []
-    for ch in CHANNELS:
+    for ch, credit in CHANNELS:
         try:
             out = run(["yt-dlp", "--flat-playlist", "--playlist-end", str(limit),
                        "--print", "%(id)s\t%(title)s\t%(duration)s", ch])
@@ -41,7 +55,7 @@ def list_videos(limit):
             continue
         for line in out.splitlines():
             vid, title, dur = (line.split("\t") + ["", ""])[:3]
-            vids.append({"id": vid, "title": title, "duration": dur})
+            vids.append({"id": vid, "title": title, "duration": dur, "credit": credit})
     return vids
 
 
@@ -87,7 +101,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-videos", type=int, default=6)
     ap.add_argument("--per-video", type=int, default=30)
-    ap.add_argument("--scan", type=int, default=40, help="recent uploads to look through per channel tab")
+    ap.add_argument("--scan", type=int, default=60, help="recent uploads to look through per channel tab")
     a = ap.parse_args()
     for tool in ("yt-dlp", "ffmpeg"):
         if not shutil.which(tool):
@@ -98,8 +112,9 @@ def main():
     if WORK.exists():
         shutil.rmtree(WORK)
     (WORK / "raw").mkdir(parents=True)
-    todo = [v for v in list_videos(a.scan) if v["id"] not in seen and GAZA.search(v["title"])][:a.max_videos]
-    print(f"{len(todo)} new Gaza videos to process")
+    todo = [dict(v, region=region_of(v["title"])) for v in list_videos(a.scan) if v["id"] not in seen]
+    todo = [v for v in todo if v["region"]][:a.max_videos]
+    print(f"{len(todo)} new Gaza/Sudan/Yemen videos to process")
     cands = []
     for v in todo:
         url = f"https://www.youtube.com/watch?v={v['id']}"
@@ -115,14 +130,15 @@ def main():
             dest = WORK / "raw" / f"video_{v['id']}_{f.stem}.jpg"
             shutil.move(str(f), dest)
             w, h = Image.open(dest).size
-            cands.append({"id": f"video:{v['id']}:{f.stem}", "source": "UNRWA (YouTube video still)",
-                          "download": url, "landing": url, "title": v["title"], "creator": "UNRWA",
-                          "license": "UNRWA footage - internal reference only, credit UNRWA",
+            cands.append({"id": f"video:{v['id']}:{f.stem}", "source": f"{v['credit']} (YouTube video still)",
+                          "download": url, "landing": url, "title": v["title"], "creator": v["credit"],
+                          "license": f"{v['credit']} footage - internal reference only, credit {v['credit']}",
+                          "region": v["region"],
                           "description": v["title"], "date": "", "orig_w": w, "orig_h": h,
                           "query": "unrwa video", "raw": str(dest)})
         mp4.unlink(missing_ok=True)
         seen.add(v["id"])
-        print(f"  {v['id']}: {len(frames)} frames  ({v['title'][:70]})")
+        print(f"  {v['id']} [{v['region']}]: {len(frames)} frames  ({v['title'][:70]})")
     (WORK / "candidates.json").write_text(json.dumps(cands, indent=1))
     seen_f.write_text(json.dumps(sorted(seen), indent=1))
     print(f"{len(cands)} candidate stills -> {WORK / 'candidates.json'}; next: python3 bank.py prep")
