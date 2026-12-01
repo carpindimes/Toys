@@ -42,6 +42,8 @@ Drive (owner's My Drive):
      cargo being loaded, unloaded, sorted or handed out, people carrying aid away. A parked truck, a stack of pallets
      or a warehouse with nothing happening is still a reject, and so is anything military (soldiers, military aircraft).
    - **REJECT** weak reference shots: blurry, no clear subject, faces too small to read.
+   - **REJECT** travel or tourist portraits with no sign of need, displacement or aid (common in pre-war Yemen
+     Flickr sets, 2008–2014): a lovely face in a tidy old-town alley is not a reference for this bank.
    - **Fix the crop** if a better 9:16 window exists in the original: set `crop_pos` (0 = left/top, 1 = right/bottom).
    - **KEEP** strong shots: one clear human subject, readable emotion or action, a good
      vertical composition. Keeping fewer good images beats hitting 100 with weak ones.

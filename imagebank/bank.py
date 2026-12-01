@@ -184,6 +184,8 @@ OFF_TOPIC = re.compile(r"protest|vigil|\brall(y|ies)\b|demonstrat|flotilla|solid
                        r"trump|netanyahu|blinken|guterres|emhoff|kamala|harris|summit|white house|lammy|mordaunt|"
                        r"pelliot|dunhuang|manuscript|ravenna|porta gaza|daule|ecuador|vastagh|g[ée]za |ippa|survey of palestine|"
                        r"famagusta|wales|israeli farming|houses are under construction|"
+                       r"south sudan|juba|aweil|awerial|minkaman|ulang|chukudum|bidibidi|uganda|ethiopia|congo|"
+                       r"central african|mulligan|rajavi|cisterns|"
                        r"cyprus|chicago|new york|london|paris|berlin", re.I)
 # checked against the title only: captions of ordinary photos often mention "the army" or "since 1948"
 OFF_TOPIC_TITLE = re.compile(r"\bidf\b|soldier|\bnavy\b|\barmy\b|marines|military|militant|aircraft|c-17|c-130|\bpier\b|"
@@ -223,20 +225,20 @@ def cmd_fetch():
     RAW.mkdir(parents=True, exist_ok=True)
     pool_target = int(os.environ.get("IMAGEBANK_POOL", CFG["candidate_pool_per_night"]))
     starts = st.setdefault("query_start_by_region", {"gaza": st.get("query_start", 0)})
-    per_region = []
+    per_region = {}
     for rname, reg in CFG["regions"].items():
         qs = reg.get("queries", [])
         start = starts.get(rname, 0) % max(1, len(qs))
         # priority (category/phrase) searches are the best-targeted, so they go first every night
-        per_region.append([(rname, q) for q in reg.get("priority_queries", []) + qs[start:] + qs[:start]])
-    # one search per region in turn, so a dry region doesn't starve the others or hog the pool
-    order = [x for tup in itertools.zip_longest(*per_region) for x in tup if x]
-    cands, got_ids = [], set()
-    exhausted_rounds = 0
-    while len(cands) < pool_target and exhausted_rounds < 2:
-        progress = False
-        for rname, q in order:
+        per_region[rname] = reg.get("priority_queries", []) + qs[start:] + qs[:start]
+    by_region, got_ids = {r: [] for r in per_region}, set()
+
+    def collect(rname, limit):
+        """One pass over a region's searches (each continues from its saved cursor) until it has `limit`."""
+        for q in per_region[rname]:
             for sname, (fn, first) in SOURCES.items():
+                if len(by_region[rname]) >= limit:
+                    return
                 if sname != "commons" and re.match(r"(deep|in)cat(egory)?:", q):
                     continue
                 key = f"{sname}:{q}"
@@ -248,14 +250,21 @@ def cmd_fetch():
                 new = [c for c in batch if c["id"] not in seen and c["id"] not in got_ids and on_topic(c) and big_enough(c)]
                 for c in new:
                     got_ids.add(c["id"]); c["region"] = rname
-                cands.extend(new)
-                progress = progress or bool(batch)
+                by_region[rname].extend(new)
                 time.sleep(0.5)
-            if len(cands) >= pool_target:
-                break
-        exhausted_rounds = 0 if progress else exhausted_rounds + 1
-        if not progress:
+
+    # each region gets an equal share; a region that runs dry hands what's left to the others
+    share = pool_target // len(per_region)
+    for rname in per_region:
+        collect(rname, share)
+    for _ in range(3):
+        total = sum(map(len, by_region.values()))
+        if total >= pool_target:
             break
+        for rname in per_region:
+            collect(rname, len(by_region[rname]) + pool_target - sum(map(len, by_region.values())))
+    print("candidates by region:", {r: len(v) for r, v in by_region.items()})
+    cands = [c for v in by_region.values() for c in v]
     for rname, reg in CFG["regions"].items():
         starts[rname] = (starts.get(rname, 0) + 7) % max(1, len(reg.get("queries", [])))
     random.shuffle(cands)
