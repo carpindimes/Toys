@@ -21,6 +21,8 @@ Drive (owner's My Drive):
    Carry on, but say so in the report.
 2b. **Fetch.** `cd imagebank && python3 bank.py fetch`. This can take 20–40 minutes (Wikimedia rate limits); run it in the background and wait.
    If Wikimedia keeps returning 429, carry on with whatever was downloaded and mention it in the report.
+   Small files are only served full-size, and full-size downloads are tightly rate-limited: fetch stops asking for
+   them once refused and keeps them in `state/seen.json` → `retry`, which the next fetch tries first. Report how many are queued.
 3. **Prep.** `python3 bank.py prep`. This trims borders, smart-crops to 9:16, OCRs for text and dedupes against earlier nights.
 4. **Visual review. This is the important part.** `prep` splits the sheets to review into `work/batch_<n>.txt`
    (40 paths each). Launch one subagent per batch **in parallel** (Agent tool), each told to read this file's

@@ -112,6 +112,15 @@ def commons_batch(q, offset):
     if not d:
         return [], offset
     nxt = d.get("continue", {}).get("gsroffset")
+    return commons_items(d, q), (nxt if nxt is not None else -1)
+
+
+COMMONS_PROPS = {"prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1920,
+                 "iiextmetadatafilter": "Artist|LicenseShortName|DateTimeOriginal|ImageDescription|Credit"}
+
+
+def commons_items(d, q):
+    """Candidates from a Commons API response that used COMMONS_PROPS."""
     out = []
     for p in (d.get("query", {}).get("pages") or {}).values():
         ii = (p.get("imageinfo") or [{}])[0]
@@ -139,7 +148,7 @@ def commons_batch(q, offset):
             "description": strip_html(md.get("ImageDescription", {}).get("value"))[:400],
             "date": strip_html(md.get("DateTimeOriginal", {}).get("value"))[:20],
             "orig_w": w, "orig_h": h, "query": q})
-    return out, (nxt if nxt is not None else -1)
+    return out
 
 
 def openverse_batch(q, page):
@@ -185,7 +194,7 @@ OFF_TOPIC = re.compile(r"protest|vigil|\brall(y|ies)\b|demonstrat|flotilla|solid
                        r"pelliot|dunhuang|manuscript|ravenna|porta gaza|daule|ecuador|vastagh|g[ée]za |ippa|survey of palestine|"
                        r"famagusta|wales|israeli farming|houses are under construction|"
                        r"south sudan|juba|aweil|awerial|minkaman|ulang|chukudum|bidibidi|uganda|ethiopia|congo|"
-                       r"central african|mulligan|rajavi|cisterns|"
+                       r"central african|mulligan|rajavi|cisterns|screenshot|user preferences|preferences menu|ios app|go map|"
                        r"cyprus|chicago|new york|london|paris|berlin", re.I)
 # checked against the title only: captions of ordinary photos often mention "the army" or "since 1948"
 OFF_TOPIC_TITLE = re.compile(r"\bidf\b|soldier|\bnavy\b|\barmy\b|marines|military|militant|aircraft|c-17|c-130|\bpier\b|"
@@ -269,25 +278,38 @@ def cmd_fetch():
         starts[rname] = (starts.get(rname, 0) + 7) % max(1, len(reg.get("queries", [])))
     random.shuffle(cands)
     cands = cands[:pool_target]
-    print(f"{len(cands)} new candidates; downloading...")
-    ok = []
-    for c in cands:
+    # full-size files refused on earlier nights go first, so they aren't lost to Wikimedia's rate limit
+    retry = [c for c in st.get("retry", []) if c["id"] not in seen and c["id"] not in got_ids]
+    print(f"{len(cands)} new candidates and {len(retry)} saved for retry; downloading...")
+    ok, later, originals_blocked = [], [], False
+    for c in retry + cands:
         fn = RAW / (c["id"].replace(":", "_") + ".jpg")
+        original = "upload.wikimedia.org" in c["download"] and "/thumb/" not in c["download"]
         if not fn.exists():
+            if original and originals_blocked:
+                later.append(c); continue
             try:
-                for attempt in range(2):
-                    r = S.get(c["download"], timeout=60)
-                    if r.status_code != 429:
-                        break
-                    time.sleep(8)
+                r = S.get(c["download"], timeout=60)
+                if r.status_code == 429 and original:
+                    # small files are only served full-size, and full-size downloads have a tight limit:
+                    # stop asking tonight and keep the rest for the next run
+                    originals_blocked = True
+                    print(f"  ! full-size downloads rate-limited (retry after {r.headers.get('retry-after', '?')}s); "
+                          f"saving the rest for the next run", file=sys.stderr)
+                    later.append(c); continue
+                if r.status_code == 429:
+                    time.sleep(8); r = S.get(c["download"], timeout=60)
                 r.raise_for_status()
                 fn.write_bytes(r.content)
             except Exception as e:
                 print(f"  ! download {c['id']}: {e}", file=sys.stderr)
                 continue
-            time.sleep(1.0 if "wikimedia" in c["download"] else 0.3)
+            time.sleep(3.0 if original else 1.0 if "wikimedia" in c["download"] else 0.3)
         c["raw"] = str(fn)
         ok.append(c)
+    st["retry"] = [{k: v for k, v in c.items() if k != "raw"} for c in later][-400:]
+    if later:
+        print(f"{len(later)} full-size files saved for the next run")
     (WORK / "candidates.json").write_text(json.dumps(ok, indent=1))
     save_state(st)
     by_src = {}
