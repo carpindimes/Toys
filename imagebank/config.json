@@ -135,6 +135,34 @@
         "yemen mother child",
         "yemen market"
       ]
+    },
+    "south-sudan": {
+      "label": "South Sudan",
+      "priority_queries": [
+        "\"South Sudan\" displaced",
+        "\"South Sudan\" refugees",
+        "\"South Sudan\" children",
+        "\"South Sudan\" food",
+        "\"South Sudan\" water",
+        "\"South Sudanese refugees\"",
+        "Minkaman"
+      ],
+      "queries": [
+        "south sudan displaced",
+        "south sudan hunger",
+        "south sudan malnutrition",
+        "south sudan aid distribution",
+        "south sudan flood",
+        "south sudan returnees",
+        "juba displaced",
+        "malakal displaced",
+        "bentiu displaced",
+        "aweil",
+        "south sudan school",
+        "south sudan mother child",
+        "gambella refugees",
+        "south sudan humanitarian"
+      ]
     }
   }
 }

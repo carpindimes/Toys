@@ -28,6 +28,7 @@ CHANNELS = [("https://www.youtube.com/@UNRWA/videos", "UNRWA"), ("https://www.yo
             ("https://www.youtube.com/@WorldFoodProgramme/videos", "WFP")]
 REGIONS = {
     "gaza": re.compile(r"gaza|غزة|khan ?y[ou]nis|rafah|jabalia|deir al.?balah|nuseirat", re.I),
+    "south-sudan": re.compile(r"south sudan|juba|malakal|bentiu|aweil|renk|jonglei|unity state", re.I),
     "sudan": re.compile(r"(?<!south )sudan|السودان|darfur|khartoum|el.?fasher|zamzam|tawila|kordofan|gezira|adr[eé]", re.I),
     "yemen": re.compile(r"yemen|اليمن|sana.?a\b|\baden\b|hodeidah|hudaydah|taiz|ma.?rib", re.I),
 }

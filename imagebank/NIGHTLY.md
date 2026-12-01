@@ -1,6 +1,6 @@
 # Nightly run — instructions for the scheduled Claude session
 
-Goal: add up to **100 new 9:16, overlay-free reference photos** of people in **Gaza, Sudan and Yemen** to the
+Goal: add up to **100 new 9:16, overlay-free reference photos** of people in **Gaza, Sudan, South Sudan and Yemen** to the
 Google Drive image bank, sorted into the three category folders, with a contact-sheet row
 for each one. The owner reviews the bank before sending it to the media team.
 
@@ -36,8 +36,9 @@ Drive (owner's My Drive):
      a banner held by people) is acceptable only if it is small and not the focus.
    - **REJECT** anything graphic or ad-unsafe: blood, wounds, injuries, bodies (shrouded or not),
      weapons, armed people, nudity. Follow `guides/04_meta_ad_policy_safe_imagery.md`.
-   - **REJECT** if it is not people in Gaza, Sudan or Yemen (each candidate's `region` in `prepped.json` says which
-     search found it; Sudanese refugees in camps just over the border, e.g. eastern Chad, count as Sudan): protests
+   - **REJECT** if it is not people in Gaza, Sudan, South Sudan or Yemen (each candidate's `region` in `prepped.json`
+     says which search found it; refugees from these countries in camps across the border, e.g. Sudanese in eastern Chad
+     or South Sudanese in Gambella or Uganda, count): protests
      abroad, maps, infographics, politicians at podiums, press conferences, aerial or satellite shots with no people,
      a building without a person, or a place that only shares the name.
    - **Aid logistics count as receiving-aid** when they show the process: trucks arriving or queuing at a crossing,
@@ -53,9 +54,10 @@ Drive (owner's My Drive):
    `scene` (one sentence on what is happening), `framing` (a direction for the photographer, **starting with
    action verbs**, e.g. "CROUCH to her eye level; FRAME her in the lower half with the collapsed block rising
    behind; WAIT for her to glance at the empty pot"), and `why` (why it would stop a scroll and drive donations).
-   If the place is not the candidate's `region` (e.g. a Sudan search found a camp in Chad), add `location`,
-   e.g. `"location": "Sudanese refugees, eastern Chad"`; it goes in the contact sheet's Location column.
-   Write decisions to `work/decisions_<n>.json` as `{cid: {keep, category, scene, framing, why, crop_pos?, location?}}`;
+   If the place is not the candidate's `region`, add `location`, e.g. `"location": "Sudanese refugees, eastern Chad"`
+   (it goes in the contact sheet's Location column), and if it is a different country of the four, also set `region`
+   (`gaza` | `sudan` | `south-sudan` | `yemen`), e.g. a Sudan search that found Juba → `"region": "south-sudan"`.
+   Write decisions to `work/decisions_<n>.json` as `{cid: {keep, category, scene, framing, why, crop_pos?, location?, region?}}`;
    rejected ones need only `{"keep": false, "reason": "..."}`. Work in batches and save as you go.
 5. **Finalize.** `python3 bank.py finalize`. This writes `work/upload_manifest.json` and updates `state/`.
 5b. **Top-up round (only if round 1 kept at least 10 but fewer than ~40, and it's before 05:00 UTC).** A round 1 under

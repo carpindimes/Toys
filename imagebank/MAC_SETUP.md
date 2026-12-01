@@ -1,8 +1,8 @@
-# Mac setup — video stills (UNRWA, UNICEF, UNHCR, WFP: Gaza, Sudan, Yemen)
+# Mac setup — video stills (UNRWA, UNICEF, UNHCR, WFP: Gaza, Sudan, South Sudan, Yemen)
 
 YouTube blocks cloud servers, so turning UN agency videos into reference stills runs on the owner's Mac.
 `video_frames.py` scans recent uploads from UNRWA, UNICEF, UNHCR and WFP and keeps videos whose titles name Gaza,
-Sudan or Yemen (South Sudan is skipped). Each still is tagged with its region.
+Sudan, South Sudan or Yemen. Each still is tagged with its region.
 Everything after frame extraction is the same pipeline as the nightly cloud run (`NIGHTLY.md`).
 
 ## One-time install
