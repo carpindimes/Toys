@@ -60,6 +60,8 @@ Drive (owner's My Drive):
 5. **Finalize.** `python3 bank.py finalize`. This writes `work/upload_manifest.json` and updates `state/`.
 5b. **Top-up round (only if round 1 kept at least 10 but fewer than ~40, and it's before 05:00 UTC).** A round 1 under
    10 means the sources are dry tonight; a second round then costs ~200 reviews for 0–2 images (seen on 28–29 Nov), so skip it.
+   Decide this before step 7: don't upload a contact sheet until all rounds are done (Drive can't replace a
+   sheet's contents, so an early one leaves a duplicate).
    Upload round 1 first (step 6) and keep its
    `{name: file_id}` map. Then run fetch → prep → review → finalize again with `IMAGEBANK_WORK=work2` on every command
    (finalize marks round 1 as seen, so nothing repeats; subagents must be told the folder is `work2`). Upload round 2,

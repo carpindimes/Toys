@@ -194,7 +194,7 @@ OFF_TOPIC = re.compile(r"protest|vigil|\brall(y|ies)\b|demonstrat|flotilla|solid
                        r"pelliot|dunhuang|manuscript|ravenna|porta gaza|daule|ecuador|vastagh|g[ée]za |ippa|survey of palestine|"
                        r"famagusta|wales|israeli farming|houses are under construction|"
                        r"south sudan|juba|aweil|awerial|minkaman|ulang|chukudum|bidibidi|uganda|ethiopia|congo|"
-                       r"central african|mulligan|rajavi|cisterns|screenshot|user preferences|preferences menu|ios app|go map|"
+                       r"central african|mulligan|rajavi|cisterns|darfur dreams|save the dream|screenshot|user preferences|preferences menu|ios app|go map|"
                        r"cyprus|chicago|new york|london|paris|berlin", re.I)
 # checked against the title only: captions of ordinary photos often mention "the army" or "since 1948"
 OFF_TOPIC_TITLE = re.compile(r"\bidf\b|soldier|\bnavy\b|\barmy\b|marines|military|militant|aircraft|c-17|c-130|\bpier\b|"
