@@ -41,3 +41,15 @@ Notes:
 - UNRWA videos often have burned-in subtitles and lower-third captions. OCR flags these and the visual review rejects
   them, or moves the 9:16 crop clear of the caption when possible.
 - Video stills are credited to the agency (UNRWA, UNICEF, UNHCR or WFP) and are for internal reference only.
+
+## Stills from any video (16:9 and 9:16)
+
+```bash
+cd ~/GazaImageBank/imagebank && source ../.venv/bin/activate   # wherever the repo is cloned
+python3 stills.py ~/Downloads/cut/1201.mp4                      # -> ~/Downloads/cut/1201_stills/
+```
+
+Samples 2 frames a second, keeps the sharpest frame of each shot (up to 60, `--max` to change), trims black bars,
+and saves every keeper as `16x9/…_16x9.jpg` and `9x16/…_9x16.jpg`, cropped around the faces or main subject, plus
+the untouched frame in `full/` and a `contact_sheet.jpg` to look through. File names carry the time in the video
+(`1201_00m42s_…`), so a still can be found again in the edit.

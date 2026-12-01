@@ -60,12 +60,12 @@ def list_videos(limit):
     return vids
 
 
-def extract(video, outdir, per_video):
-    """One frame per second -> split into shots -> keep the sharpest frame per shot
+def extract(video, outdir, per_video, fps=1, max_width=1920):
+    """`fps` frames per second -> split into shots -> keep the sharpest frame per shot
     (and per 12s of a long shot), then drop near-duplicates across the whole video."""
     outdir.mkdir(parents=True, exist_ok=True)
-    run(["ffmpeg", "-loglevel", "error", "-i", str(video), "-vf", "fps=1,scale='min(1920,iw)':-2",
-         "-q:v", "2", str(outdir / "s_%05d.jpg")])
+    vf = f"fps={fps}" + (f",scale='min({max_width},iw)':-2" if max_width else "")
+    run(["ffmpeg", "-loglevel", "error", "-i", str(video), "-vf", vf, "-q:v", "2", str(outdir / "s_%05d.jpg")])
     frames = sorted(outdir.glob("s_*.jpg"))
     info, prev_hist, prev_ph, prev_mean, shot, start = [], None, None, 0, 0, 0
     for i, f in enumerate(frames):
@@ -76,7 +76,7 @@ def extract(video, outdir, per_video):
         ph = imagehash.phash(Image.open(f))
         if prev_hist is not None and (cv2.compareHist(prev_hist, hist, cv2.HISTCMP_CORREL) < 0.7
                                       or ph - prev_ph > 18 or abs(g.mean() - prev_mean) > 20
-                                      or i - start >= 12):
+                                      or i - start >= 12 * fps):
             shot += 1; start = i
         prev_hist, prev_ph, prev_mean = hist, ph, g.mean()
         usable = 25 < g.mean() < 235  # skip black/white title cards and fades
