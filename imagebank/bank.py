@@ -115,6 +115,23 @@ def commons_batch(q, offset):
     return commons_items(d, q), (nxt if nxt is not None else -1)
 
 
+THUMB_WIDTHS = (1920, 1280, 960, 500)  # Wikimedia's standard sizes we use (https://w.wiki/GHai)
+
+
+def commons_width(w):
+    """Width we will actually download for a Commons file `w` px wide."""
+    return next((t for t in THUMB_WIDTHS if w > t), w) if w <= 1920 else 1920
+
+
+def commons_thumb(orig, w):
+    """Standard-size thumbnail URL for an original upload URL (the original itself if it's tiny)."""
+    t = next((t for t in THUMB_WIDTHS[1:] if w > t), None)
+    if not t or "/wikipedia/commons/" not in orig or "/thumb/" in orig:
+        return orig
+    a, b = orig.split("/wikipedia/commons/", 1)
+    return f"https://thumb.wikimedia.org/wikipedia/commons/thumb/{b}/{t}px-{b.split('/')[-1]}"
+
+
 COMMONS_PROPS = {"prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1920,
                  "iiextmetadatafilter": "Artist|LicenseShortName|DateTimeOriginal|ImageDescription|Credit"}
 
@@ -133,11 +150,8 @@ def commons_items(d, q):
         # Commons only serves standard thumbnail widths; ask the API for the 1920px one
         url = (ii.get("thumburl") or ii["url"]).split("?")[0]
         orig = ii["url"].split("?")[0]
-        if url == orig and w > 960:  # narrower than 1920: use a standard thumb (originals are heavily rate-limited)
-            std = 1280 if w > 1280 else 960
-            a, b = orig.split("/wikipedia/commons/", 1)
-            url = f"{a}/wikipedia/commons/thumb/{b}/{std}px-{b.split('/')[-1]}"
-        url = url.replace("//upload.wikimedia.org/wikipedia/commons/thumb/", "//thumb.wikimedia.org/wikipedia/commons/thumb/")
+        if url == orig:  # narrower than 1920: originals are heavily rate-limited, so use the largest standard thumb
+            url = commons_thumb(orig, w)
         md = ii.get("extmetadata", {})
         out.append({
             "id": f"commons:{p['pageid']}", "source": "Wikimedia Commons",
@@ -206,8 +220,10 @@ def big_enough(c):
     w, h = c.get("orig_w"), c.get("orig_h")
     if not w or not h:
         return True
-    cap = 1024 if c["source"].startswith("Openverse") else 1920  # Flickr _b is 1024 on the long side
-    k = min(1.0, cap / (max(w, h) if cap == 1024 else w))
+    if c["source"].startswith("Openverse"):  # Flickr _b is 1024 on the long side
+        k = min(1.0, 1024 / max(w, h))
+    else:
+        k = commons_width(w) / w
     cw, ch = crop_size(w * k, h * k)
     return cw >= CFG["min_crop_width"] and ch >= CFG["min_crop_height"]
 
@@ -279,6 +295,10 @@ def cmd_fetch():
     cands = cands[:pool_target]
     # full-size files refused on earlier nights go first, so they aren't lost to Wikimedia's rate limit
     retry = [c for c in st.get("retry", []) if c["id"] not in seen and c["id"] not in got_ids]
+    for c in retry:
+        if c["source"] == "Wikimedia Commons" and c.get("orig_w"):
+            c["download"] = commons_thumb(c["download"], c["orig_w"])
+    retry = [c for c in retry if big_enough(c)]
     print(f"{len(cands)} new candidates and {len(retry)} saved for retry; downloading...")
     ok, later, originals_blocked = [], [], False
     for c in retry + cands:
